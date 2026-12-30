@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gate clips</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#101412);--card:light-dark(#fff,#1a201d);--ink:light-dark(#141815,#eef1ec);--mute:light-dark(#5c645e,#9aa39c);--line:light-dark(#dfe3dc,#2a322d);--hot:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,.t{font-family:ui-rounded,system-ui,sans-serif;letter-spacing:-.01em}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+
+header{background:#0b0f0d;color:#eef1ec;padding:22px 16px 18px}
+.wrap{max-width:1180px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800}
+.live{font-size:14px;color:#b9c2bb;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 4px #3ddc8433}
+.dot.stale{background:#e0b030;box-shadow:0 0 0 4px #e0b03033}
+
+.lock{max-width:420px;margin:48px auto;padding:0 16px}
+.lock h2{font-size:26px;margin:0 0 6px}
+.lock p{color:var(--mute);margin:0 0 16px}
+.lock input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:48px}
+.lock label{display:flex;gap:8px;align-items:center;margin:12px 0;color:var(--mute);font-size:15px}
+.lock .go{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700}
+.lock .err{color:var(--hot);min-height:24px;margin-top:10px}
+
+.bar{max-width:1180px;margin:0 auto;padding:16px 16px 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;min-height:44px;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{font-weight:500;opacity:.7;margin-left:4px}
+
+main{max-width:1180px;margin:0 auto;padding:0 16px 48px}
+.day{font-size:22px;margin:22px 0 10px;display:flex;gap:10px;align-items:baseline}
+.day small{font:500 14px system-ui,sans-serif;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;text-align:left;display:block;width:100%}
+.card{position:relative}
+.card img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:#000}
+.fv{position:absolute;top:8px;right:8px;background:#3ddc84;color:#04140a;font:700 11px system-ui,sans-serif;padding:3px 8px;border-radius:99px}
+.fv.wait{background:#e0b030;color:#1a1200}
+.card .m{padding:8px 12px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .t{font-size:19px;font-weight:800;white-space:nowrap}
+.card .l{color:var(--mute);font-size:13px;text-align:right;line-height:1.3}
+.card.night{border-color:var(--hot)}
+.card.night .t::after{content:"night";font:600 12px system-ui,sans-serif;background:var(--hot);color:#140600;border-radius:99px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+.more{display:block;margin:22px auto 0}
+.empty,.foot{color:var(--mute);font-size:15px;margin-top:28px;max-width:70ch}
+
+.pl{position:fixed;inset:0;background:#000d;display:none;place-items:center;padding:12px;z-index:9}
+.pl.on{display:grid}
+.box{width:min(100%,1000px);background:#0b0f0d;color:#eef1ec;border-radius:12px;overflow:hidden}
+.box video{width:100%;aspect-ratio:2/1;display:block;background:#000}
+.ctl{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+.ctl .info{flex:1 1 180px}
+.ctl .info b{font-size:20px;display:block}
+.ctl .info span{color:#9aa39c;font-size:13px}
+.ctl button{background:#1f2622;border:1px solid #2f3833;border-radius:8px;min-height:44px;min-width:44px;padding:0 14px;font-weight:600}
+.ctl button.full{background:#eef1ec;color:#0b0f0d;border-color:#eef1ec}
+.ctl button:disabled{opacity:.45;cursor:default}
+.note{color:#b9c2bb;font-size:14px;padding:0 12px 12px}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <h1 id="gate">Gate clips</h1>
+  <div class="live"><span class="dot" id="dot"></span><span id="sum">Locked</span></div>
+ </div>
+</header>
+
+<form class="lock" id="lock">
+ <h2>Password</h2>
+ <p>Motion clips from the neighborhood gate cameras.</p>
+ <input type="password" id="pw" autocomplete="current-password" aria-label="Password" required>
+ <label><input type="checkbox" id="keep" checked> Remember on this device</label>
+ <button class="go" id="go">Open</button>
+ <div class="err" id="err" role="alert"></div>
+</form>
+
+<div id="app" hidden>
+ <div class="bar" id="kind" aria-label="Which clips"></div>
+ <div class="bar" id="cams" aria-label="Camera"></div>
+ <div class="bar" id="when" aria-label="Time">
+  <button class="chip" data-w="all" aria-pressed="true">All times</button>
+  <button class="chip" data-w="night" aria-pressed="false">Night only (10 PM–6 AM)</button>
+ </div>
+ <main id="list"></main>
+</div>
+
+<div class="pl" id="pl" role="dialog" aria-modal="true" aria-label="Clip player">
+ <div class="box">
+  <video id="v" controls playsinline muted></video>
+  <div class="ctl">
+   <div class="info"><b id="pt"></b><span id="pd"></span></div>
+   <button id="full" class="full">Full video</button>
+   <button id="prev" aria-label="Older clip">&larr; Older</button>
+   <button id="next" aria-label="Newer clip">Newer &rarr;</button>
+   <button id="close" aria-label="Close">Close</button>
+  </div>
+  <div class="note" id="note"></div>
+ </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const PAGE = 48;
+let cfg, key, topic, data = {clips: [], cameras: {}}, cam = "all", when = "all", kind = "real", limit = PAGE, shown = [], cur = 0;
+let poll = null, playing = null;
+const thumbs = new Map();                      // id -> object URL
+
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+               set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+               del: k => { try { localStorage.removeItem(k); } catch (e) {} }};
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const dt = s => new Date(s);
+const fmtT = d => d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+const fmtD = d => d.toLocaleDateString([], {weekday: "short", month: "short", day: "numeric"});
+const fmtLen = s => s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const isNight = d => d.getHours() >= 22 || d.getHours() < 6;
+const camName = ch => data.cameras[String(ch)] || `Camera ${ch}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+async function unlock(pw) {
+  const raw = await crypto.subtle.deriveBits(
+    {name: "PBKDF2", hash: "SHA-256", salt: unhex(cfg.salt), iterations: cfg.iter},
+    await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]), 256);
+  const k = await crypto.subtle.importKey("raw", raw, "AES-CBC", false, ["decrypt"]);
+  const chk = Uint8Array.from(atob(cfg.check), c => c.charCodeAt(0));
+  const ok = await decrypt(k, chk.buffer).then(b => new TextDecoder().decode(b) === "gate-ok", () => false);
+  if (!ok) return false;
+  key = k;
+  const r = new Uint8Array([...new Uint8Array(raw), ...new TextEncoder().encode("req")]);
+  topic = "gatereq-" + hex(await crypto.subtle.digest("SHA-256", r)).slice(0, 24);
+  return true;
+}
+const decrypt = (k, buf) => crypto.subtle.decrypt({name: "AES-CBC", iv: buf.slice(0, 16)}, k, buf.slice(16));
+async function getPlain(path, bust) {
+  const r = await fetch(path + (bust ? "?t=" + Date.now() : ""), {cache: bust ? "no-store" : "default"});
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return decrypt(key, await r.arrayBuffer());
+}
+
+async function load() {
+  try {
+    data = JSON.parse(new TextDecoder().decode(await getPlain("data/index.bin", true)));
+  } catch (e) {
+    $("sum").textContent = "Couldn't load the clip list";
+    $("dot").classList.add("stale");
+    return;
+  }
+  data.clips = Array.isArray(data.clips) ? data.clips : [];
+  data.cameras = data.cameras || {};
+  data.clips.forEach(c => { c.d = dt(c.start); c.night = isNight(c.d); });
+  document.title = `${data.gate} gate clips`;
+  $("gate").textContent = `${data.gate} gate`;
+  const age = (Date.now() - dt(data.updated)) / 60000;
+  $("dot").classList.toggle("stale", age > 90);
+  $("sum").textContent = `${data.clips.length} clips · updated ${age < 1 ? "just now" : age < 90 ? Math.round(age) + " min ago" : Math.round(age / 60) + " h ago"}`;
+  chips();
+  render();
+  if ($("pl").classList.contains("on") && playing) {     // refresh the open clip's full-video state
+    const c = data.clips.find(x => x.id === playing.id);
+    if (c) { shown[cur] = Object.assign(c, {d: dt(c.start)}); fullButton(); }
+  }
+}
+
+const isReal = c => c.real !== false;
+const isFull = c => !!(c.f || c.asked || c.justAsked);
+const ofKind = c => kind === "all" || (kind === "full" ? isFull(c) : kind === "real" ? isReal(c) : !isReal(c));
+function chips() {
+  const nReal = data.clips.filter(isReal).length, nFalse = data.clips.length - nReal;
+  const nFull = data.clips.filter(isFull).length;
+  $("kind").innerHTML = [["real", "Likely real", nReal], ["false", "Possible false alarms", nFalse], ["all", "All", data.clips.length],
+                         ...(nFull ? [["full", "Full videos", nFull]] : [])]
+    .map(([k, n, c]) => `<button class="chip" data-k="${k}" aria-pressed="${k === kind}">${n}<small>${c}</small></button>`).join("");
+  const counts = {};
+  data.clips.filter(ofKind).forEach(c => counts[c.ch] = (counts[c.ch] || 0) + 1);
+  const opts = [["all", "All cameras", data.clips.filter(ofKind).length],
+                ...Object.keys(data.cameras).filter(ch => counts[ch]).map(ch => [ch, camName(ch), counts[ch]])];
+  $("cams").innerHTML = opts.map(([k, n, c]) =>
+    `<button class="chip" data-c="${k}" aria-pressed="${k === cam}">${esc(n)}<small>${c}</small></button>`).join("");
+}
+
+const seen = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  seen.unobserve(e.target);
+  const id = e.target.dataset.id, c = data.clips.find(x => x.id === id);
+  if (!c || !c.t) return;
+  if (thumbs.has(id)) { e.target.src = thumbs.get(id); return; }
+  getPlain(c.t).then(b => { const u = URL.createObjectURL(new Blob([b], {type: "image/jpeg"})); thumbs.set(id, u); e.target.src = u; }).catch(() => {});
+}), {rootMargin: "300px"});
+
+function render() {
+  shown = data.clips.filter(c => ofKind(c) && (cam === "all" || String(c.ch) === cam) && (when === "all" || c.night));
+  const page = shown.slice(0, limit);
+  if (!shown.length) {
+    $("list").innerHTML = `<p class="empty">${data.clips.length ? (kind === "real" ? "No likely-real clips in this view. Possible false alarms has the rest." : "No clips match these filters.") : "No clips yet. New motion shows up here within about 20 minutes."}</p>`;
+    return;
+  }
+  const days = [];
+  page.forEach(c => { const k = fmtD(c.d); if (!days.length || days[days.length - 1].k !== k) days.push({k, cs: []}); days[days.length - 1].cs.push(c); });
+  $("list").innerHTML = days.map(({k, cs}) => {
+    const total = shown.filter(c => fmtD(c.d) === k).length;
+    return `<h2 class="day">${k}<small>${total} clip${total > 1 ? "s" : ""}</small></h2><div class="grid">` +
+      cs.map(c => `<button class="card${c.night ? " night" : ""}" data-i="${shown.indexOf(c)}" aria-label="Play ${esc(camName(c.ch))} ${fmtT(c.d)}">
+        <img data-id="${c.id}" src="${thumbs.get(c.id) || ""}" alt="">
+        ${c.f ? '<span class="fv">FULL</span>' : (c.asked || c.justAsked) ? '<span class="fv wait">FULL SOON</span>' : ""}
+        <div class="m"><span class="t">${fmtT(c.d)}</span><span class="l">${esc(camName(c.ch))}<br>${fmtLen(c.dur)}</span></div></button>`).join("") +
+      `</div>`;
+  }).join("") +
+  (shown.length > limit ? `<button class="chip more" id="more">Show ${Math.min(PAGE, shown.length - limit)} more (${shown.length - limit} left)</button>` : "") +
+  `<p class="foot">Motion clips from the gate cameras, newest first. <b>Likely real</b> means another camera recorded at the same moment, or the Pi saw something move across the picture (or headlights at night); the rest are under <b>Possible false alarms</b>, usually leaves or shadows. Each clip opens as a short, low-resolution preview; tap <b>Full video</b> for the whole clip at full quality. This page keeps the last few days.</p>`;
+  document.querySelectorAll("#list img[data-id]").forEach(i => { if (!i.getAttribute("src")) seen.observe(i); });
+}
+
+let vurl = null;
+async function playFrom(path, label) {
+  const c = shown[cur], v = $("v");
+  $("note").textContent = `Loading ${label}…`;
+  try {
+    const b = await getPlain(path);
+    if (shown[cur] !== c) return;
+    if (vurl) URL.revokeObjectURL(vurl);
+    vurl = URL.createObjectURL(new Blob([b], {type: "video/mp4"}));
+    v.src = vurl;
+    v.play().catch(() => {});
+    $("note").textContent = label === "preview"
+      ? `Preview: first few seconds, low resolution. The full clip is ${fmtLen(c.dur)}.` : "Full video.";
+  } catch (e) {
+    $("note").textContent = `Couldn't load the ${label} (${e.message}).`;
+  }
+}
+function fullButton() {
+  const c = shown[cur], b = $("full");
+  b.disabled = false;
+  if (c.f) b.textContent = `Full video${c.mb ? ` (${c.mb} MB)` : ""}`;
+  else if (c.gone) { b.textContent = "Full video no longer on the gate"; b.disabled = true; }
+  else if (c.wait) { b.textContent = "Full video: today's limit reached"; b.disabled = true; }
+  else if (c.asked || c.justAsked) { b.textContent = "Full video requested…"; b.disabled = true; }
+  else b.textContent = "Get full video";
+}
+function open(i) { cur = i; show(); $("pl").classList.add("on"); $("close").focus(); }
+function show() {
+  const c = shown[cur];
+  playing = c;
+  $("v").poster = thumbs.get(c.id) || "";
+  $("pt").textContent = `${fmtD(c.d)}, ${fmtT(c.d)}`;
+  $("pd").textContent = `${camName(c.ch)} · ${fmtLen(c.dur)}` + (c.why ? ` · ${c.why.replace(/ch(\d+)/g, (m, n) => camName(n))}` : "");
+  $("prev").disabled = cur >= shown.length - 1;
+  $("next").disabled = cur <= 0;
+  fullButton();
+  playFrom(c.p, "preview");
+}
+async function full() {
+  const c = shown[cur];
+  if (c.f) return playFrom(c.f, "full video");
+  $("full").disabled = true;
+  try {
+    // A plain GET to ntfy's publish link, sent "no-cors": Safari blocks the cross-site POST
+    // ("Load failed"), but lets this through. We can't read the reply; the clip list shows
+    // the request arriving ("Full video requested") on the gate's next run.
+    const url = `${cfg.ntfy}/${topic}/publish?message=${encodeURIComponent(c.id)}`;
+    try {
+      await fetch(url, {mode: "no-cors", cache: "no-store"});
+    } catch (e) {
+      await new Promise((ok, bad) => { const i = new Image(); i.onload = i.onerror = ok; i.src = url; setTimeout(ok, 8000); });
+    }
+    c.justAsked = true;
+    fullButton();
+    $("note").textContent = "Asked the gate for the full video. It usually takes about 10 minutes; you can close this and find it later under Full videos.";
+    clearInterval(poll);
+    poll = setInterval(async () => { await load(); const n = data.clips.find(x => x.id === c.id);
+      if (n && (n.f || n.gone || n.wait)) { clearInterval(poll); if (n.f) $("note").textContent = "The full video is ready. Tap Full video."; } }, 30000);
+  } catch (e) {
+    $("full").disabled = false;
+    $("note").textContent = `Couldn't send the request (${e.message}). Try again in a minute.`;
+  }
+}
+function step(d) { const n = cur + d; if (n >= 0 && n < shown.length) { cur = n; show(); } }
+function close() { playing = null; const v = $("v"); v.pause(); v.removeAttribute("src"); v.load(); $("pl").classList.remove("on"); }
+
+$("list").addEventListener("click", e => {
+  if (e.target.id === "more") { limit += PAGE; render(); return; }
+  const b = e.target.closest(".card"); if (b) open(+b.dataset.i);
+});
+$("kind").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; kind = b.dataset.k; limit = PAGE; chips(); render(); });
+$("cams").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cam = b.dataset.c; limit = PAGE; chips(); render(); });
+$("when").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; when = b.dataset.w;
+  document.querySelectorAll("#when .chip").forEach(x => x.setAttribute("aria-pressed", x === b)); limit = PAGE; render(); });
+$("full").onclick = full;
+$("prev").onclick = () => step(1);
+$("next").onclick = () => step(-1);
+$("close").onclick = close;
+$("pl").addEventListener("click", e => { if (e.target.id === "pl") close(); });
+addEventListener("keydown", e => {
+  if (!$("pl").classList.contains("on")) return;
+  if (e.key === "Escape") close(); if (e.key === "ArrowLeft") step(1); if (e.key === "ArrowRight") step(-1);
+});
+document.addEventListener("visibilitychange", () => { if (key && !document.hidden && !$("pl").classList.contains("on")) load(); });
+
+async function enter(pw, remember) {
+  if (!await unlock(pw)) return false;
+  if (remember) store.set("gatepw", pw); else store.del("gatepw");
+  $("lock").hidden = true;
+  $("app").hidden = false;
+  $("sum").textContent = "Loading…";
+  await load();
+  return true;
+}
+$("lock").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  $("go").disabled = true;
+  $("go").textContent = "Checking…";
+  try {
+    if (!await enter($("pw").value, $("keep").checked)) $("err").textContent = "That password isn't right.";
+  } catch (x) { $("err").textContent = "Something went wrong: " + x.message; }
+  $("go").disabled = false;
+  $("go").textContent = "Open";
+});
+
+(async () => {
+  try {
+    const r = await fetch("config.json?t=" + Date.now(), {cache: "no-store"});
+    cfg = await r.json();
+  } catch (e) { $("err").textContent = "The site isn't set up yet."; return; }
+  if (!crypto.subtle) { $("err").textContent = "This browser can't open the clips (needs a secure https page)."; return; }
+  const saved = store.get("gatepw");
+  if (saved && !await enter(saved, true).catch(() => false)) store.del("gatepw");
+})();
+}
+</script>
+</body>
+</html>

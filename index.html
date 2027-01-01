@@ -225,7 +225,7 @@ function render() {
       `</div>`;
   }).join("") +
   (shown.length > limit ? `<button class="chip more" id="more">Show ${Math.min(PAGE, shown.length - limit)} more (${shown.length - limit} left)</button>` : "") +
-  `<p class="foot">Motion clips from the gate cameras, newest first. <b>Likely real</b> means another camera recorded at the same moment, or the Pi saw something move across the picture (or headlights at night); the rest are under <b>Possible false alarms</b>, usually leaves or shadows. Each clip opens as a short, low-resolution preview; tap <b>Full video</b> for the whole clip at full quality. This page keeps the last few days.</p>`;
+  `<p class="foot">Motion clips from the gate cameras, newest first. <b>Likely real</b> means the License Plate camera saw something move in the lane at the same moment, or this camera saw something move across the picture (or headlights at night). The rest are under <b>Possible false alarms</b>, usually wind, leaves or shadows. Each clip opens as a short, low-resolution preview; tap <b>Full video</b> for the whole clip at full quality. This page keeps the last few days.</p>`;
   document.querySelectorAll("#list img[data-id]").forEach(i => { if (!i.getAttribute("src")) seen.observe(i); });
 }
 

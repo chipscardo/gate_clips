@@ -44,6 +44,12 @@ main{max-width:1180px;margin:0 auto;padding:0 16px 48px}
 .card img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:#000}
 .fv{position:absolute;top:8px;right:8px;background:#3ddc84;color:#04140a;font:700 11px system-ui,sans-serif;padding:3px 8px;border-radius:99px}
 .fv.wait{background:#e0b030;color:#1a1200}
+.pbox input{width:100%;font:600 18px ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:12px;border:1px solid #333;background:#151a18;color:#eee;letter-spacing:1px}
+.ptab{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+.ptab td{padding:10px 6px;border-bottom:1px solid #222}
+.ptab .pn{font:700 15px ui-monospace,Menlo,monospace;letter-spacing:.5px}
+.ptab tr.go{cursor:pointer}
+.ptab tr.go:hover{background:#1a201d}
 .plate{position:absolute;top:8px;left:8px;background:#f2f2f2;color:#111;font:700 12px ui-monospace,Menlo,monospace;padding:3px 7px;border-radius:4px;letter-spacing:.5px}
 .card .m{padding:8px 12px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .card .t{font-size:19px;font-weight:800;white-space:nowrap}
@@ -181,12 +187,13 @@ const askedHere = {
 };
 const isReal = c => c.real !== false;
 const isFull = c => !!(c.f || c.asked || c.justAsked);
-const ofKind = c => kind === "all" || (kind === "full" ? isFull(c) : kind === "real" ? isReal(c) : !isReal(c));
+const ofKind = c => kind === "plates" ? false : kind === "all" || (kind === "full" ? isFull(c) : kind === "real" ? isReal(c) : !isReal(c));
 function chips() {
   const nReal = data.clips.filter(isReal).length, nFalse = data.clips.length - nReal;
   const nFull = data.clips.filter(isFull).length;
   $("kind").innerHTML = [["real", "Likely real", nReal], ["false", "Possible false alarms", nFalse], ["all", "All", data.clips.length],
-                         ...(nFull ? [["full", "Full videos", nFull]] : [])]
+                         ...(nFull ? [["full", "Full videos", nFull]] : []),
+                         ...((data.plates || []).length ? [["plates", "Plates", data.plates.length]] : [])]
     .map(([k, n, c]) => `<button class="chip" data-k="${k}" aria-pressed="${k === kind}">${n}<small>${c}</small></button>`).join("");
   const counts = {};
   data.clips.filter(ofKind).forEach(c => counts[c.ch] = (counts[c.ch] || 0) + 1);
@@ -205,7 +212,29 @@ const seen = new IntersectionObserver(es => es.forEach(e => {
   getPlain(c.t).then(b => { const u = URL.createObjectURL(new Blob([b], {type: "image/jpeg"})); thumbs.set(id, u); e.target.src = u; }).catch(() => {});
 }), {rootMargin: "300px"});
 
+function renderPlates() {
+  // Plate log (kept 14 days on the Pi): search by any part of a plate; rows whose clip is
+  // still on the site open it.
+  if (!$("pq")) {
+    $("list").innerHTML = `<div class="pbox"><input id="pq" type="search" inputmode="text" autocapitalize="characters"
+      autocomplete="off" spellcheck="false" placeholder="Search plates, e.g. ABC or 1234" aria-label="Search plates"></div>
+      <div id="pr"></div><p class="foot">Plates read by the License Plate camera, kept for 14 days. A reading can be off by a
+      character; tap a row to see the clip while it's still on the site (the last few days).</p>`;
+    $("pq").addEventListener("input", renderPlates);
+  }
+  const q = $("pq").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const rows = (data.plates || []).filter(r => !q || r.p.includes(q));
+  const clips = rows.map(r => r.id && data.clips.find(c => c.id === r.id)).filter(Boolean);
+  shown = clips;
+  $("pr").innerHTML = rows.length ? `<table class="ptab"><tbody>` + rows.map(r => { const d = dt(r.t), i = clips.findIndex(c => c.id === r.id);
+    return `<tr${i >= 0 ? ` class="go" data-i="${i}"` : ""}><td class="pn">${esc(r.p)}</td><td>${fmtD(d)}, ${fmtT(d)}</td><td>${esc(r.g)}</td>
+      <td>${i >= 0 ? "▶" : ""}</td></tr>`; }).join("") + `</tbody></table>`
+    : `<p class="empty">${q ? "No plates match." : "No plates read yet."}</p>`;
+}
 function render() {
+  const plateView = kind === "plates";
+  $("cams").style.display = $("when").style.display = plateView ? "none" : "";
+  if (plateView) return renderPlates();
   shown = data.clips.filter(c => ofKind(c) && (cam === "all" || String(c.ch) === cam) && (when === "all" || c.night));
   const page = shown.slice(0, limit);
   if (!shown.length) {
@@ -301,7 +330,7 @@ function close() { playing = null; const v = $("v"); v.pause(); v.removeAttribut
 
 $("list").addEventListener("click", e => {
   if (e.target.id === "more") { limit += PAGE; render(); return; }
-  const b = e.target.closest(".card"); if (b) openPlayer(+b.dataset.i);
+  const b = e.target.closest(".card, tr.go"); if (b) openPlayer(+b.dataset.i);
 });
 $("kind").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; kind = b.dataset.k; limit = PAGE; chips(); render(); });
 $("cams").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cam = b.dataset.c; limit = PAGE; chips(); render(); });

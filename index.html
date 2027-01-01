@@ -49,6 +49,7 @@ main{max-width:1180px;margin:0 auto;padding:0 16px 48px}
 .ptab td{padding:10px 6px;border-bottom:1px solid #222}
 .ptab .pn{font:700 15px ui-monospace,Menlo,monospace;letter-spacing:.5px}
 .ptab tr.go{cursor:pointer}
+.ptab tr.sep td{color:#999;font-size:13px;padding-top:16px;border-bottom:none}
 .ptab tr.go:hover{background:#1a201d}
 .plate{position:absolute;top:8px;left:8px;background:#f2f2f2;color:#111;font:700 12px ui-monospace,Menlo,monospace;padding:3px 7px;border-radius:4px;letter-spacing:.5px}
 .card .m{padding:8px 12px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -212,6 +213,19 @@ const seen = new IntersectionObserver(es => es.forEach(e => {
   getPlain(c.t).then(b => { const u = URL.createObjectURL(new Blob([b], {type: "image/jpeg"})); thumbs.set(id, u); e.target.src = u; }).catch(() => {});
 }), {rootMargin: "300px"});
 
+// How far query q is from the closest stretch of plate t (edits; look-alikes cost 0.3).
+const LOOK = ["0ODQ", "1IL7", "2Z", "5S", "8B", "6G", "4A", "UV"];
+const subCost = (a, b) => a === b ? 0 : LOOK.some(g => g.includes(a) && g.includes(b)) ? 0.3 : 1;
+function fuzzy(q, t) {
+  let prev = new Array(t.length + 1).fill(0);             // a match may start anywhere in t
+  for (let i = 1; i <= q.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= t.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + subCost(q[i - 1], t[j - 1]));
+    prev = cur;
+  }
+  return Math.min(...prev);
+}
 function renderPlates() {
   // Plate log (kept 14 days on the Pi): search by any part of a plate; rows whose clip is
   // still on the site open it.
@@ -223,12 +237,23 @@ function renderPlates() {
     $("pq").addEventListener("input", renderPlates);
   }
   const q = $("pq").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const rows = (data.plates || []).filter(r => !q || r.p.includes(q));
+  const all = data.plates || [];
+  // Exact (part of the plate) first, then close matches: readings can be a character or two off
+  // (a stacked "SR" dropped, 4 read as 0), so allow a couple of differences, with look-alike
+  // characters (0/O/D, 1/I, 5/S, 8/B...) counting only a little.
+  const exact = all.filter(r => !q || r.p.includes(q));
+  const allow = q.length >= 4 ? 2 : q.length === 3 ? 1 : 0;
+  const close = !allow ? [] : all.filter(r => !r.p.includes(q)).map(r => [r, fuzzy(q, r.p)])
+    .filter(([, d]) => d <= allow).sort((a, b) => a[1] - b[1] || (a[0].t < b[0].t ? 1 : -1)).map(([r]) => r);
+  const rows = exact.concat(close);
   const clips = rows.map(r => r.id && data.clips.find(c => c.id === r.id)).filter(Boolean);
   shown = clips;
-  $("pr").innerHTML = rows.length ? `<table class="ptab"><tbody>` + rows.map(r => { const d = dt(r.t), i = clips.findIndex(c => c.id === r.id);
+  const row = r => { const d = dt(r.t), i = clips.findIndex(c => c.id === r.id);
     return `<tr${i >= 0 ? ` class="go" data-i="${i}"` : ""}><td class="pn">${esc(r.p)}</td><td>${fmtD(d)}, ${fmtT(d)}</td><td>${esc(r.g)}</td>
-      <td>${i >= 0 ? "▶" : ""}</td></tr>`; }).join("") + `</tbody></table>`
+      <td>${i >= 0 ? "▶" : ""}</td></tr>`; };
+  $("pr").innerHTML = rows.length ? `<table class="ptab"><tbody>` + exact.map(row).join("") +
+      (close.length ? `<tr class="sep"><td colspan="4">Close matches (a character or two different)</td></tr>` + close.map(row).join("") : "") +
+      `</tbody></table>`
     : `<p class="empty">${q ? "No plates match." : "No plates read yet."}</p>`;
 }
 function render() {

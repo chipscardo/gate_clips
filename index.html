@@ -111,7 +111,7 @@ main{max-width:1180px;margin:0 auto;padding:0 16px 48px}
 {
 const $ = id => document.getElementById(id);
 const PAGE = 48;
-let cfg, key, topic, data = {clips: [], cameras: {}}, cam = "all", when = "all", kind = "real", limit = PAGE, shown = [], cur = 0;
+let cfg, key, data = {clips: [], cameras: {}}, cam = "all", when = "all", kind = "real", limit = PAGE, shown = [], cur = 0;
 let poll = null, playing = null;
 const thumbs = new Map();                      // id -> object URL
 
@@ -137,8 +137,6 @@ async function unlock(pw) {
   const ok = await decrypt(k, chk.buffer).then(b => new TextDecoder().decode(b) === "gate-ok", () => false);
   if (!ok) return false;
   key = k;
-  const r = new Uint8Array([...new Uint8Array(raw), ...new TextEncoder().encode("req")]);
-  topic = "gatereq-" + hex(await crypto.subtle.digest("SHA-256", r)).slice(0, 24);
   return true;
 }
 const decrypt = (k, buf) => crypto.subtle.decrypt({name: "AES-CBC", iv: buf.slice(0, 16)}, k, buf.slice(16));
@@ -158,7 +156,8 @@ async function load() {
   }
   data.clips = Array.isArray(data.clips) ? data.clips : [];
   data.cameras = data.cameras || {};
-  data.clips.forEach(c => { c.d = dt(c.start); c.night = isNight(c.d); });
+  const mine = askedHere.all();
+  data.clips.forEach(c => { c.d = dt(c.start); c.night = isNight(c.d); c.justAsked = !c.f && !c.gone && !!mine[c.id]; });
   document.title = `${data.gate} gate clips`;
   $("gate").textContent = `${data.gate} gate`;
   const age = (Date.now() - dt(data.updated)) / 60000;
@@ -172,6 +171,13 @@ async function load() {
   }
 }
 
+// Requests this browser made, kept for a day so "requested" survives reloads until the
+// clip list shows the gate has it.
+const askedHere = {
+  all() { try { const m = JSON.parse(store.get("gate-asked") || "{}"), now = Date.now();
+    for (const k in m) if (now - m[k] > 864e5) delete m[k]; return m; } catch (e) { return {}; } },
+  add(id) { const m = this.all(); m[id] = Date.now(); store.set("gate-asked", JSON.stringify(m)); },
+};
 const isReal = c => c.real !== false;
 const isFull = c => !!(c.f || c.asked || c.justAsked);
 const ofKind = c => kind === "all" || (kind === "full" ? isFull(c) : kind === "real" ? isReal(c) : !isReal(c));
@@ -247,7 +253,7 @@ function fullButton() {
   else if (c.asked || c.justAsked) { b.textContent = "Full video requested…"; b.disabled = true; }
   else b.textContent = "Get full video";
 }
-function open(i) { cur = i; show(); $("pl").classList.add("on"); $("close").focus(); }
+function openPlayer(i) { cur = i; show(); $("pl").classList.add("on"); $("close").focus(); }
 function show() {
   const c = shown[cur];
   playing = c;
@@ -262,34 +268,38 @@ function show() {
 async function full() {
   const c = shown[cur];
   if (c.f) return playFrom(c.f, "full video");
+  if (!data.req) { $("note").textContent = "Full-video requests aren't switched on at the gate yet."; return; }
   $("full").disabled = true;
+  $("full").textContent = "Asking the gate…";
+  // Straight to the gate's Pi (request_server.py through Tailscale Funnel). It answers, so we
+  // know the request landed. The cellular link can be slow: allow 25 s.
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
   try {
-    // A plain GET to ntfy's publish link, sent "no-cors": Safari blocks the cross-site POST
-    // ("Load failed"), but lets this through. We can't read the reply; the clip list shows
-    // the request arriving ("Full video requested") on the gate's next run.
-    const url = `${cfg.ntfy}/${topic}/publish?message=${encodeURIComponent(c.id)}`;
-    try {
-      await fetch(url, {mode: "no-cors", cache: "no-store"});
-    } catch (e) {
-      await new Promise((ok, bad) => { const i = new Image(); i.onload = i.onerror = ok; i.src = url; setTimeout(ok, 8000); });
-    }
+    const r = await fetch(`${data.req}/req?id=${encodeURIComponent(c.id)}`, {cache: "no-store", signal: ctl.signal});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "the gate doesn't have this clip any more" : `status ${r.status}`);
+    if (j.state === "ready") { await load(); $("note").textContent = "The full video is ready. Tap Full video."; return; }
+    if (j.state === "gone") { c.gone = true; fullButton(); $("note").textContent = "The gate no longer has this clip."; return; }
+    if (j.state === "limit") { c.wait = true; fullButton(); $("note").textContent = "The gate has had enough full-video requests today. Try again tomorrow."; return; }
+    askedHere.add(c.id);
     c.justAsked = true;
     fullButton();
-    $("note").textContent = "Asked the gate for the full video. It usually takes about 10 minutes; you can close this and find it later under Full videos.";
+    $("note").textContent = "The gate got your request. The full video usually takes about 10 minutes; you can close this and find it later under Full videos.";
     clearInterval(poll);
     poll = setInterval(async () => { await load(); const n = data.clips.find(x => x.id === c.id);
       if (n && (n.f || n.gone || n.wait)) { clearInterval(poll); if (n.f) $("note").textContent = "The full video is ready. Tap Full video."; } }, 30000);
   } catch (e) {
-    $("full").disabled = false;
-    $("note").textContent = `Couldn't send the request (${e.message}). Try again in a minute.`;
-  }
+    fullButton();
+    $("note").textContent = e.name === "AbortError" ? "The gate didn't answer in time (slow cell signal). Try again in a minute."
+      : `Couldn't reach the gate (${e.message}). Try again in a minute.`;
+  } finally { clearTimeout(t); }
 }
 function step(d) { const n = cur + d; if (n >= 0 && n < shown.length) { cur = n; show(); } }
 function close() { playing = null; const v = $("v"); v.pause(); v.removeAttribute("src"); v.load(); $("pl").classList.remove("on"); }
 
 $("list").addEventListener("click", e => {
   if (e.target.id === "more") { limit += PAGE; render(); return; }
-  const b = e.target.closest(".card"); if (b) open(+b.dataset.i);
+  const b = e.target.closest(".card"); if (b) openPlayer(+b.dataset.i);
 });
 $("kind").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; kind = b.dataset.k; limit = PAGE; chips(); render(); });
 $("cams").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cam = b.dataset.c; limit = PAGE; chips(); render(); });

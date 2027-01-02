@@ -284,6 +284,7 @@ function render() {
 }
 
 let vurl = null;
+const PREVIEW_LEN = 15;
 async function playFrom(path, label) {
   const c = shown[cur], v = $("v");
   $("note").textContent = `Loading ${label}…`;
@@ -293,9 +294,20 @@ async function playFrom(path, label) {
     if (vurl) URL.revokeObjectURL(vurl);
     vurl = URL.createObjectURL(new Blob([b], {type: "video/mp4"}));
     v.src = vurl;
-    v.play().catch(() => {});
-    $("note").textContent = label === "preview"
+    const base = label === "preview"
       ? `Preview: first few seconds, low resolution. The full clip is ${fmtLen(c.dur)}.` : "Full video.";
+    // Plate clips open paused on the frame the plate was read from, so it's one look to check.
+    // Full video: that moment exactly. Preview: only if we know where the preview starts.
+    const at = c.plate && c.pa != null ? (label === "preview" ? (c.ps != null ? c.pa - c.ps : null) : c.pa) : null;
+    const sure = c.pc != null ? ` (${Math.round(c.pc * 100)}% sure)` : "";
+    if (at != null && at >= 0 && (label !== "preview" || at <= PREVIEW_LEN)) {
+      v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(at, Math.max(0, v.duration - 0.1)); v.pause(); }, {once: true});
+      $("note").textContent = `Plate ${c.plate} read here${sure}, ${fmtLen(c.pa)} into the clip. Tap play to watch. ${base}`;
+    } else {
+      v.play().catch(() => {});
+      $("note").textContent = (c.plate && c.pa != null ? `Plate ${c.plate} read ${fmtLen(c.pa)} into the clip${sure}` +
+        (label === "preview" ? "; open the full video to see that moment. " : ". ") : "") + base;
+    }
   } catch (e) {
     $("note").textContent = `Couldn't load the ${label} (${e.message}).`;
   }
